@@ -203,11 +203,44 @@ Options:
   prebuild prints a warning naming that package and the app forwards token
   rotation and messages from JavaScript.
   `carillon` always declares it; `external` never does.
+- `firebaseInstallationId`: set to `true` to register Android devices with a
+  Firebase installation ID instead of an FCM token. See
+  [Firebase installation IDs](#firebase-installation-ids).
+
+## Firebase installation IDs
+
+Firebase deprecates FCM registration tokens in favor of Firebase installation IDs
+(FIDs). Version 0.6.0 supports both on Android. Tokens remain the default; to use
+FIDs with Expo, set the plugin option and rebuild the native app:
+
+```json
+{
+  "expo": {
+    "plugins": [["@exostack/carillon-react-native", {
+      "firebaseInstallationId": true
+    }]]
+  }
+}
+```
+
+In a bare app, add this entry inside `<application>` in `AndroidManifest.xml`:
+
+```xml
+<meta-data
+  android:name="firebase_messaging_installation_id_enabled"
+  android:value="true" />
+```
+
+The device keeps its Carillon ID, user and tags. The setting applies to the whole
+app: Firebase makes `getToken()` throw while it is enabled, so check that no other
+library in the app still calls it. If another library owns the Firebase messaging
+service, pass the FID it receives to `Carillon.didRotateToken`. iOS is unaffected:
+the SDK registers the APNs token.
 
 ## Native dependencies
 
 The podspec resolves `carillon-swift` through Swift Package Manager with minimum
-version `0.5.0`. Gradle resolves `com.exostack:carillon:0.5.0`.
+version `0.5.0`. Gradle resolves `com.exostack:carillon:0.6.0`.
 
 For local development, clone the native SDKs beside this repository:
 
