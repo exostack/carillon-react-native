@@ -44,6 +44,11 @@ export type CarillonPluginProps = {
    * `carillon` always declares it; `external` never does. Defaults to `auto`.
    */
   messagingService?: MessagingServiceMode;
+  /**
+   * Whether Android devices register with a Firebase installation ID (`true`)
+   * or an FCM token (`false`). Omitted, the manifest is left as it is.
+   */
+  firebaseInstallationId?: boolean;
 };
 
 /**
@@ -58,6 +63,8 @@ const MESSAGING_SERVICE = 'dev.carillon.sdk.CarillonMessagingService';
 const MESSAGING_EVENT = 'com.google.firebase.MESSAGING_EVENT';
 
 const LIBRARY_MANIFEST = join('android', 'src', 'main', 'AndroidManifest.xml');
+
+const INSTALLATION_ID_FLAG = 'firebase_messaging_installation_id_enabled';
 
 const DELEGATE_INSTALL = 'UNUserNotificationCenter.current().delegate = self';
 
@@ -395,6 +402,23 @@ export function addMessagingService(
   };
 }
 
+export function setFirebaseInstallationId(
+  application: AndroidConfig.Manifest.ManifestApplication,
+  enabled: boolean
+): AndroidConfig.Manifest.ManifestApplication {
+  const others = (application['meta-data'] ?? []).filter(
+    (item) => item.$['android:name'] !== INSTALLATION_ID_FLAG
+  );
+
+  return {
+    ...application,
+    'meta-data': [
+      ...others,
+      { $: { 'android:name': INSTALLATION_ID_FLAG, 'android:value': String(enabled) } },
+    ],
+  };
+}
+
 /** The classpath the `com.google.gms.google-services` plugin is applied from. */
 export function addGoogleServicesClasspath(contents: string): string {
   if (contents.includes('com.google.gms:google-services')) return contents;
@@ -482,6 +506,7 @@ export function addAndroidOpenForwarding(
 const withCarillon: ConfigPlugin<CarillonPluginProps | void> = (config, props) => {
   const installDelegate = props?.installNotificationCenterDelegate ?? true;
   const messagingService = props?.messagingService ?? 'auto';
+  const firebaseInstallationId = props?.firebaseInstallationId;
   const appGroup = props?.appGroup;
   if (appGroup && !/^group\.[A-Za-z0-9.-]+$/.test(appGroup)) throw new Error('Carillon appGroup must be a valid group identifier.');
   if (appGroup) config = withInfoPlist(config, (mod) => {
@@ -528,13 +553,15 @@ const withCarillon: ConfigPlugin<CarillonPluginProps | void> = (config, props) =
       );
     }
 
-    if (!declare) return manifest;
-
     const application = AndroidConfig.Manifest.getMainApplicationOrThrow(
       manifest.modResults
     );
 
-    Object.assign(application, addMessagingService(application));
+    if (firebaseInstallationId !== undefined) {
+      Object.assign(application, setFirebaseInstallationId(application, firebaseInstallationId));
+    }
+
+    if (declare) Object.assign(application, addMessagingService(application));
 
     return manifest;
   });

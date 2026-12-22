@@ -15,6 +15,7 @@ import {
   needsOverride,
   resolveMessagingService,
   setApsEnvironment,
+  setFirebaseInstallationId,
 } from '../index';
 
 /**
@@ -304,6 +305,25 @@ describe('addMessagingService', () => {
     const once = addMessagingService({ $: { 'android:name': '.MainApplication' } });
 
     expect(addMessagingService(once)).toBe(once);
+  });
+});
+
+describe('setFirebaseInstallationId', () => {
+  const flag = (value: string) => ({
+    $: { 'android:name': 'firebase_messaging_installation_id_enabled', 'android:value': value },
+  });
+  const theirs = { $: { 'android:name': 'theirs', 'android:value': 'kept' } };
+
+  it('writes the flag beside the metadata the app already has', () => {
+    const application = { $: { 'android:name': '.MainApplication' }, 'meta-data': [theirs] };
+
+    expect(setFirebaseInstallationId(application, true)['meta-data']).toEqual([theirs, flag('true')]);
+  });
+
+  it('replaces an earlier value instead of declaring the flag twice', () => {
+    const enabled = setFirebaseInstallationId({ $: { 'android:name': '.MainApplication' } }, true);
+
+    expect(setFirebaseInstallationId(enabled, false)['meta-data']).toEqual([flag('false')]);
   });
 });
 
